@@ -6,15 +6,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "t=$(readlink ~/.claude/CLAUDE.md 2>/dev/null); d=$(dirname \"$t\"); [ -n \"$t\" ] && git -C \"$d\" pull --ff-only -q 2>/dev/null; git -C ~/.dotfiles pull --ff-only -q 2>/dev/null; [ -n \"$t\" ] && [ -x \"$d/bin/sync-claude-settings\" ] && \"$d/bin/sync-claude-settings\" -q; true",
-            "timeout": 20,
-            "statusMessage": "Syncing Claude config from dotfiles"
-          },
-          {
-            "type": "command",
-            "command": "command -v agent-note >/dev/null 2>&1 && agent-note --sync >/dev/null 2>&1; true",
-            "timeout": 20,
-            "statusMessage": "Syncing agent notes"
+            "command": "s=\"$(dirname \"$(readlink ~/.claude/CLAUDE.md 2>/dev/null)\")/bin/agents-sync\"; [ -x \"$s\" ] && \"$s\"; true",
+            "timeout": 30,
+            "statusMessage": "Syncing agent config and notes"
           }
         ]
       }

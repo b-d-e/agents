@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# agents-sync: keep agent config current on this machine. Pulls this agents repo and
+# the dotfiles repo, re-merges Claude settings, and syncs agent notes.
+# Called by Claude's SessionStart hook and by the codex/agy shell wrappers.
+#
+#   agents-sync [--force]   runs at most once per 10 minutes unless --force
+#
+# Never fatal and never prompts (BatchMode SSH), so it is safe to run in the background.
+set -u
+stamp="${XDG_CACHE_HOME:-$HOME/.cache}/agents-sync.stamp"
+if [ "${1:-}" != "--force" ] && [ -n "$(find "$stamp" -mmin -10 2>/dev/null)" ]; then exit 0; fi
+mkdir -p "$(dirname "$stamp")" && touch "$stamp"
+
+# Resolve this script through symlinks (~/.local/bin/agents-sync -> <repo>/bin/agents-sync).
+src="$0"
+while [ -L "$src" ]; do t="$(readlink "$src")"; case "$t" in /*) src="$t" ;; *) src="$(dirname "$src")/$t" ;; esac; done
+repo="$(cd "$(dirname "$src")/.." && pwd)"
+
+export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=8}" GIT_TERMINAL_PROMPT=0
+git -C "$repo" pull --ff-only -q 2>/dev/null
+dotfiles="$(git -C "$repo/.." rev-parse --show-toplevel 2>/dev/null)"   # the superproject, if any
+[ -n "$dotfiles" ] && git -C "$dotfiles" pull --ff-only -q 2>/dev/null
+command -v python3 >/dev/null 2>&1 && python3 "$repo/bin/sync-claude-settings" -q 2>/dev/null
+"$repo/bin/agent-note" --sync >/dev/null 2>&1
+exit 0

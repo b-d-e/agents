@@ -5,7 +5,8 @@ Global instructions and tooling shared by my coding agents. This repo is a submo
 | File | Linked to | Used by |
 |---|---|---|
 | `AGENTS.md` | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md` | Claude Code, Codex, Antigravity (`agy`) |
-| `settings.json` | merged into a real `~/.claude/settings.json` by `bin/sync-claude-settings` | Claude Code. Shared defaults plus managed hooks; its SessionStart hook pulls this repo, re-merges settings and syncs agent notes. |
+| `settings.json` | merged into a real `~/.claude/settings.json` by `bin/sync-claude-settings` | Claude Code. Shared defaults plus managed hooks; its SessionStart hook runs `agents-sync`. |
+| `bin/agents-sync` | `~/.local/bin/agents-sync` | all agents: pulls this repo and dotfiles, re-merges Claude settings, syncs agent notes. Rate-limited to once per 10 min. Run by Claude's SessionStart hook and by the `codex`/`agy` shell wrappers in dotfiles. |
 | `bin/agent-note` | `~/.local/bin/agent-note` | all agents: a one-line progress log (see below) |
 
 `CLAUDE.md` is a compatibility symlink to `AGENTS.md`.
