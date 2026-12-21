@@ -52,6 +52,41 @@ Use each channel for one job:
 - **experimental diary** — decisions, rationale, and outcomes over time.
 - **agent log** — `agent-note -a <claude|codex|agy> -p '<project>' '<one line>'` for decisions, results, blockers and handoffs worth the user's glance. It lands in the user's notes vault and is a silent no-op where unconfigured, so call it unconditionally. One line each, link-worthy facts only (e.g. a result with its run dir); never secrets, credentials or confidential review content. It points to the diary; it doesn't replace it.
 
+## Experiment dashboard (required for research runs)
+Dashboard: https://robots.ox.ac.uk/~be/experiments/
+
+- Register **before launching** a research experiment, including queued jobs. Website builds, smoke tests and setup probes are not research runs; do not publish them to the live dashboard.
+- Read the installed reporting guide first: `~/.local/share/experiment-observatory/AGENTS.md` on Morph/Robots, or `$DATA/observatory/AGENTS.md` on HTC. In the website checkout, use `experiment-dashboard/AGENTS.md`. These describe the current schema and deployment.
+- Use the standard-library Python client `report.py` alongside that guide. On a new machine, obtain the client and guide through an existing authorised SSH route to Robots (first create the external private directory, then use e.g. `ssh robots 'cat ~/.local/share/experiment-observatory/report.py' > "$HOME/.local/share/experiment-observatory/report.py"`, and similarly for `AGENTS.md`); add `-J maths` only where that route is configured. Read the files before using them. There is **no HTTP write API, public bootstrap URL or dashboard API key**. Publication uses SSH; the browser password is not an agent credential. Never copy private keys or disable host-key checking to make reporting work.
+- **Scaffold reporting outside research repositories.** Store the client, monitor scripts, adapters, local reports and reporting-only configuration under a private per-user directory such as `~/.local/share/experiment-observatory/` (on HTC, `$DATA/observatory/`), with reports separated by project. Keep experiment outputs in their existing output directories and read them without changing the experiment. Do not add dashboard clients, wrappers, reporting dependencies, dashboard-specific `AGENTS.md`/`CLAUDE.md` files or telemetry code to a research repo unless I explicitly request an in-repo integration. Use this global guide for the policy; prefer an external read-only monitor for existing jobs.
+- Keep one stable run ID, one private report file and one owning writer per logical experiment. Before registering, check existing reports over SSH (`~/WWW/experiments/data/index.json` on Robots) to avoid duplicate runs. If an existing collector owns the report, update its registry/adapter instead of competing with it. Retrieve a lost report from the protected archive rather than recreating an existing ID.
+- Supply a descriptive name, consistent project name, hypothesis, seed, resolved configuration, repository/commit/dirty state, sanitised command and output paths. Related seeds/variants must use the same project name. Link the actual W&B **run** URL when available, never its API key.
+- After verifying the process exists and its log advances, set `running` and report the actual host, Slurm allocation, GPU IDs and process IDs. `SLURM_JOB_ID` is captured on creation inside an allocation; **resuming an existing report requires explicitly updating its allocation and host**. For workers across allocations, record all placements using the installed guide. A new allocation alone does not prove an old experiment resumed.
+- Update and publish at least every 60 seconds when feasible, using the training process or an independent read-only monitor for unattended jobs. A local update is not publication. Refresh heartbeats only after verifying the worker or scheduler; report telemetry delivery failures separately from experiment failures. Never stop or restart a healthy job just to add reporting.
+- Publish measured numeric metrics and interactive plots, with units, meaningful steps, evaluation split and source artefact. Prefer loss, accuracy or task-relevant scores over completed-item counters. `metrics` accepts up to 500 points per batch; `plot` takes structured numeric series, not arbitrary HTML. Retain full raw results in the experiment output directory. Add concise activity notes when progress, findings or blockers change, not identical polling messages.
+- On exit, verify the process/Slurm outcome **and expected outputs**, publish `completed`, `failed` or `cancelled`, and explain the result. Missing heartbeats or disappeared processes do not prove success. Allocation `COMPLETED` alone does not mean the research experiment succeeded; use `blocked` when the outcome still needs verification.
+- Verify publication succeeded and the run appears in the protected index with its current status and compute. Automatic process discovery is a fallback, not a substitute for registration, meaningful metrics, W&B links or final verification. Existing monitors may only match earlier launch scripts: add coverage whenever a new experiment class starts.
+- Keep reports, logs, private run data, passwords and hashes out of Git and public web assets. Use a private report directory outside the project checkout; do not introduce a `.reports/` directory or reporting scaffolding into the research repo. Never bypass the publisher's HTTP protection checks.
+
+Minimal CLI example (set `REPORTER` to the installed client; use a unique real ID):
+```sh
+REPORTER="$HOME/.local/share/experiment-observatory/report.py"
+# On HTC instead: REPORTER="$DATA/observatory/report.py"
+REPORT_DIR="$(dirname "$REPORTER")/reports/my-project"
+install -d -m 700 "$REPORT_DIR"
+REPORT_FILE="$REPORT_DIR/myproject-seed03-YYYYMMDD.json"
+python3 "$REPORTER" create --file "$REPORT_FILE" --id myproject-seed03-YYYYMMDD \
+  --name 'My experiment · seed 03' --project 'My project' --agent research-agent
+python3 "$REPORTER" update "$REPORT_FILE" --json-file - <<'JSON'
+{"status":"queued","description":"Hypothesis and experimental setup"}
+JSON
+python3 "$REPORTER" publish "$REPORT_FILE" --host robots
+```
+After the worker starts, update its verified status/compute, add `metrics` and `plot`
+data using the installed guide, and publish again. If this device lacks authorised
+SSH publication, preserve the local report and report that blocker; do not claim
+it is visible on the dashboard.
+
 ## Figures
 - Vector output, colourblind-safe palette, consistent colour schemes across project, axes labelled with units, fonts legible at print size. Show uncertainty wherever you show a mean.
 
