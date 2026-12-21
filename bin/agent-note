@@ -54,6 +54,8 @@ warn() { echo "agent-note: $*" >&2; }
 
 # Serialise concurrent agents on this host (mkdir is atomic; macOS has no flock(1)).
 lock="$dir/.git/agent-note.lock"
+# A lock older than 2 minutes is stale (holder killed mid-write, e.g. a cluster job); clear it.
+if [ -d "$lock" ] && [ -n "$(find "$lock" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then rmdir "$lock" 2>/dev/null; fi
 for _ in $(seq 1 100); do mkdir "$lock" 2>/dev/null && break; sleep 0.1; done
 [ -d "$lock" ] || { warn "could not take lock $lock"; exit 0; }
 trap 'rmdir "$lock" 2>/dev/null' EXIT
@@ -94,8 +96,16 @@ sync >/dev/null 2>&1 || true   # best effort: pick up others' notes first
 
 day="$(date +%F)"
 file="$day $host.md"
+who_entry="  - \"[[${agent}]]\""
 if [ ! -f "$dir/$file" ]; then
-  printf -- '---\ntype: agent-log\ndate: %s\nhost: %s\n---\n' "$day" "$host" > "$dir/$file"
+  printf -- '---\ntype: agent-log\ndate: %s\nhost: %s\nwho:\n%s\n---\n' "$day" "$host" "$who_entry" > "$dir/$file"
+elif ! awk 'NR==1 && /^---$/ {f=1; next} f && /^---$/ {exit} f' "$dir/$file" | grep -qxF -- "$who_entry"; then
+  # Add this agent to the frontmatter's who: list (who: is always the last key).
+  tmp="$dir/.git/agent-note.tmp"
+  awk -v e="$who_entry" 'NR==1 {print; next}
+    !done && /^---$/ { if (!w) print "who:"; print e; done=1 }
+    /^who:/ {w=1}
+    {print}' "$dir/$file" > "$tmp" && mv "$tmp" "$dir/$file"
 fi
 line="- $(date +%H:%M) · ${agent}@${host}"
 [ -n "$project" ] && line="$line · [[${project}]]"
