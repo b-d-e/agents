@@ -5,10 +5,12 @@ Global instructions and tooling shared by my coding agents. This repo is a submo
 | File | Linked to | Used by |
 |---|---|---|
 | `AGENTS.md` | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md` | Claude Code, Codex, Antigravity (`agy`) |
-| `settings.json` | `~/.claude/settings.json` | Claude Code. Its SessionStart hook pulls this repo and syncs agent notes. |
+| `settings.json` | merged into a real `~/.claude/settings.json` by `bin/sync-claude-settings` | Claude Code. Shared defaults plus managed hooks; its SessionStart hook pulls this repo, re-merges settings and syncs agent notes. |
 | `bin/agent-note` | `~/.local/bin/agent-note` | all agents: a one-line progress log (see below) |
 
 `CLAUDE.md` is a compatibility symlink to `AGENTS.md`.
+
+`settings.json` is deliberately **not** symlinked: Claude Code writes machine-specific state into its settings (model, plugins, `autoMode`), and that must not end up in this public repo. `sync-claude-settings` treats `hooks` as managed (the shared definition of each event wins) and every other key as a default that local changes override.
 
 ## agent-note
 Appends `- HH:MM · agent@host · [[project]] · message` to `YYYY-MM-DD <host>.md` in a git clone of a private notes repo, then pulls and pushes. Each host writes only its own files, so machines never conflict. On a host without a configured log it does nothing and exits 0.
