@@ -18,4 +18,4 @@ Set up on a host:
 git clone git@github.com:<you>/agent-notes.git ~/.local/share/agent-notes   # any path
 mkdir -p ~/.config/agent-notes && echo ~/.local/share/agent-notes > ~/.config/agent-notes/dir
 ```
-On shared machines, prefer a write-scoped deploy key for the notes repo over your personal key. `AGENT_NOTES_HOST` overrides the host label; use it only where two machines can never write under the same label at the same time.
+On shared machines, prefer a write-scoped deploy key for the notes repo over your personal key. `~/.config/agent-notes/host` (or `$AGENT_NOTES_HOST`) overrides the host label, which defaults to the short hostname; use it only where two machines can never write under the same label at the same time.
