@@ -96,21 +96,25 @@ sync >/dev/null 2>&1 || true   # best effort: pick up others' notes first
 
 day="$(date +%F)"
 file="$day $host.md"
-who_entry="  - \"[[${agent}]]\""
-if [ ! -f "$dir/$file" ]; then
-  printf -- '---\ntype: agent-log\ndate: %s\nhost: %s\nwho:\n%s\n---\n' "$day" "$host" "$who_entry" > "$dir/$file"
-elif ! awk 'NR==1 && /^---$/ {f=1; next} f && /^---$/ {exit} f' "$dir/$file" | grep -qxF -- "$who_entry"; then
-  # Add this agent to the frontmatter's who: list (who: is always the last key).
-  tmp="$dir/.git/agent-note.tmp"
-  awk -v e="$who_entry" 'NR==1 {print; next}
-    !done && /^---$/ { if (!w) print "who:"; print e; done=1 }
-    /^who:/ {w=1}
-    {print}' "$dir/$file" > "$tmp" && mv "$tmp" "$dir/$file"
+path="$dir/$file"
+if [ ! -f "$path" ]; then
+  printf -- '---\ntype: agent-log\ndate: %s\nhost: %s\n---\n' "$day" "$host" > "$path"
 fi
 line="- $(date +%H:%M) · ${agent}@${host}"
 [ -n "$project" ] && line="$line · [[${project}]]"
 line="$line · ${msg}"
 printf '%s\n' "$line" >> "$dir/$file"
+
+# Rebuild the frontmatter's agents: list from the entries ("- HH:MM · agent@host · ..."),
+# replacing any existing agents: (or legacy who:) block, so it is always complete.
+agents="$(sed -n 's/^- [0-9][0-9]:[0-9][0-9] · \([^@ ]*\)@.*/\1/p' "$path" | awk '!s[$0]++')"
+tmp="$dir/.git/agent-note.tmp"
+AGENTS="$agents" awk 'NR==1 {print; next}
+  !end && /^(agents|who):$/ {skip=1; next}
+  !end && skip && /^  - / {next}
+  {skip=0}
+  !end && /^---$/ { n=split(ENVIRON["AGENTS"], a, "\n"); if (n) { print "agents:"; for (i=1;i<=n;i++) printf "  - \"[[%s]]\"\n", a[i] }; end=1 }
+  {print}' "$path" > "$tmp" && mv "$tmp" "$path"
 
 g add -- "$file" && g commit -q -m "$host: $day" -- "$file" >/dev/null 2>&1 || warn "commit failed"
 sync || true
