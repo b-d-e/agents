@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# agent-note: append a one-line progress note to today's per-host agent log.
+#
+#   agent-note [-a AGENT] [-p PROJECT] MESSAGE...   append a note
+#   agent-note --sync                               pull others' notes, push pending
+#   agent-note --where                              print the configured log dir
+#
+# The log is a git clone of a private notes repo (e.g. b-d-e/agent-notes). Each host
+# writes only "YYYY-MM-DD <host>.md", so machines never edit the same file and
+# pushes don't conflict. Where no log dir is configured this exits 0 silently, so
+# agents can call it unconditionally.
+#
+# Config (first match wins):
+#   $AGENT_NOTES_DIR                         path to the clone
+#   ~/.config/agent-notes/dir                one line: path to the clone
+#   $AGENT_NOTES_HOST                        host label (default: short hostname);
+#                                            only override where two machines can
+#                                            never write under the same label at once
+# Never fatal: network or git failures warn on stderr and the note stays committed
+# locally, to be pushed on the next call.
+set -u
+
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/agent-notes/dir"
+dir="${AGENT_NOTES_DIR:-}"
+[ -z "$dir" ] && [ -f "$cfg" ] && dir="$(head -n1 "$cfg")"
+dir="${dir/#\~/$HOME}"
+
+agent="" project="" mode="note"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -a|--agent) agent="${2:-}"; shift 2 ;;
+    -p|--project) project="${2:-}"; shift 2 ;;
+    --sync) mode="sync"; shift ;;
+    --where) mode="where"; shift ;;
+    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --) shift; break ;;
+    -*) echo "agent-note: unknown option $1" >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+
+if [ -z "$dir" ] || [ ! -d "$dir/.git" ]; then
+  [ "$mode" = "where" ] && echo "agent-note: not configured on this host" >&2
+  exit 0
+fi
+[ "$mode" = "where" ] && { echo "$dir"; exit 0; }
+
+# Fail fast instead of hanging on a password prompt or a dead network.
+export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=8}"
+export GIT_TERMINAL_PROMPT=0
+g() { git -C "$dir" "$@"; }
+warn() { echo "agent-note: $*" >&2; }
+
+# Serialise concurrent agents on this host (mkdir is atomic; macOS has no flock(1)).
+lock="$dir/.git/agent-note.lock"
+for _ in $(seq 1 100); do mkdir "$lock" 2>/dev/null && break; sleep 0.1; done
+[ -d "$lock" ] || { warn "could not take lock $lock"; exit 0; }
+trap 'rmdir "$lock" 2>/dev/null' EXIT
+
+sync() {
+  # Pull, then push any local commits. A push rejected because another host pushed
+  # first is retried after re-pulling (hosts touch disjoint files, so rebases are clean).
+  for attempt in 1 2 3 4; do
+    if ! g pull --rebase -q 2>/dev/null; then
+      g rebase --abort 2>/dev/null
+      warn "pull failed (offline?); note kept locally"
+      return 1
+    fi
+    [ -z "$(g log --oneline '@{u}..' 2>/dev/null)" ] && return 0
+    g push -q 2>/dev/null && return 0
+    sleep "$attempt"
+  done
+  warn "push failed; will retry next call"
+  return 1
+}
+
+if [ "$mode" = "sync" ]; then sync; exit 0; fi
+
+msg="$*"
+[ -n "$msg" ] || { echo "usage: agent-note [-a AGENT] [-p PROJECT] MESSAGE" >&2; exit 2; }
+msg="$(printf '%s' "$msg" | tr '\n\r\t' '   ')"
+
+host="${AGENT_NOTES_HOST:-$(hostname -s 2>/dev/null || hostname)}"
+host="$(printf '%s' "$host" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9-' '-')"
+if [ -z "$agent" ]; then
+  if [ -n "${CLAUDECODE:-}" ]; then agent="claude"; else agent="${AGENT_NAME:-agent}"; fi
+fi
+
+sync >/dev/null 2>&1 || true   # best effort: pick up others' notes first
+
+day="$(date +%F)"
+file="$day $host.md"
+if [ ! -f "$dir/$file" ]; then
+  printf -- '---\ntype: agent-log\ndate: %s\nhost: %s\n---\n' "$day" "$host" > "$dir/$file"
+fi
+line="- $(date +%H:%M) · ${agent}@${host}"
+[ -n "$project" ] && line="$line · [[${project}]]"
+line="$line · ${msg}"
+printf '%s\n' "$line" >> "$dir/$file"
+
+g add -- "$file" && g commit -q -m "$host: $day" -- "$file" >/dev/null 2>&1 || warn "commit failed"
+sync || true
+exit 0

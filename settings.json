@@ -9,6 +9,12 @@
             "command": "t=$(readlink ~/.claude/settings.json 2>/dev/null); [ -n \"$t\" ] && git -C \"$(dirname \"$t\")\" pull --ff-only -q 2>/dev/null; git -C ~/.dotfiles pull --ff-only -q 2>/dev/null; true",
             "timeout": 20,
             "statusMessage": "Syncing Claude config from dotfiles"
+          },
+          {
+            "type": "command",
+            "command": "command -v agent-note >/dev/null 2>&1 && agent-note --sync >/dev/null 2>&1; true",
+            "timeout": 20,
+            "statusMessage": "Syncing agent notes"
           }
         ]
       }
