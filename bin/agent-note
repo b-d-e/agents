@@ -13,7 +13,8 @@
 # Config (first match wins):
 #   $AGENT_NOTES_DIR                         path to the clone
 #   ~/.config/agent-notes/dir                one line: path to the clone
-#   $AGENT_NOTES_HOST                        host label (default: short hostname);
+#   $AGENT_NOTES_HOST or ~/.config/agent-notes/host
+#                                            host label (default: short hostname);
 #                                            only override where two machines can
 #                                            never write under the same label at once
 # Never fatal: network or git failures warn on stderr and the note stays committed
@@ -80,7 +81,10 @@ msg="$*"
 [ -n "$msg" ] || { echo "usage: agent-note [-a AGENT] [-p PROJECT] MESSAGE" >&2; exit 2; }
 msg="$(printf '%s' "$msg" | tr '\n\r\t' '   ')"
 
-host="${AGENT_NOTES_HOST:-$(hostname -s 2>/dev/null || hostname)}"
+hostcfg="${XDG_CONFIG_HOME:-$HOME/.config}/agent-notes/host"
+host="${AGENT_NOTES_HOST:-}"
+[ -z "$host" ] && [ -f "$hostcfg" ] && host="$(head -n1 "$hostcfg")"
+[ -z "$host" ] && host="$(hostname -s 2>/dev/null || hostname)"
 host="$(printf '%s' "$host" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9-' '-')"
 if [ -z "$agent" ]; then
   if [ -n "${CLAUDECODE:-}" ]; then agent="claude"; else agent="${AGENT_NAME:-agent}"; fi
