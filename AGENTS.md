@@ -50,7 +50,7 @@ Use each channel for one job:
 - **`results/`** — cached artefacts that feed plots and tables.
 - **`logs/`** — raw stdout per run.
 - **experimental diary** — decisions, rationale, and outcomes over time.
-- **agent log** — `agent-note -a <claude|codex|agy> -p '<project>' '<one line>'` for decisions, results, blockers and handoffs worth the user's glance. It lands in the user's notes vault and is a silent no-op where unconfigured, so call it unconditionally. One line each, link-worthy facts only (e.g. a result with its run dir); never secrets, credentials or confidential review content. It points to the diary; it doesn't replace it.
+- **agent log** — `agent-note -a <claude|codex|agy> -p '<project>' '<one line>'` for decisions, results, blockers and handoffs worth the user's glance. Log at least once in any session where you commit, push, open a PR, launch or finish a job, or reach a result — before your final reply, not only at the end of long work. It lands in the user's notes vault and is a silent no-op where unconfigured, so call it unconditionally. One line each, link-worthy facts only (e.g. a result with its run dir); never secrets, credentials or confidential review content. It points to the diary; it doesn't replace it.
 
 ## Experiment dashboard (required for research runs)
 Dashboard: https://robots.ox.ac.uk/~be/experiments/
