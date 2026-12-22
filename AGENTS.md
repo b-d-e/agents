@@ -89,6 +89,7 @@ it is visible on the dashboard.
 
 ## Figures
 - Vector output, colourblind-safe palette, consistent colour schemes across project, axes labelled with units, fonts legible at print size. Show uncertainty wherever you show a mean.
+- Intermediate HTML reports: use the `paper-report` skill (`skills/paper-report/SKILL.md`) for single-page ICML/NeurIPS interactive reports.
 
 ## Guardrails
 - Never without asking: force-push, rewrite history, `rm -rf` outside scratch, kill processes you didn't start, or modify anything on a shared volume that isn't yours.
