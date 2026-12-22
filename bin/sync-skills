@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# sync-skills: symlink every skill directory under <agents-repo>/skills/ into the
+# global skill discovery directories for Claude Code, Codex, and Antigravity (agy).
+# Safe to re-run (idempotent). Pre-existing non-symlink directories are moved to *.bak.
+#
+# Usage: sync-skills [-q]
+set -euo pipefail
+
+quiet=0
+[[ "${1:-}" == "-q" ]] && quiet=1
+
+src="$0"
+while [ -L "$src" ]; do
+  t="$(readlink "$src")"
+  case "$t" in /*) src="$t" ;; *) src="$(dirname "$src")/$t" ;; esac
+done
+repo="$(cd "$(dirname "$src")/.." && pwd)"
+skills_src="$repo/skills"
+[ -d "$skills_src" ] || exit 0
+
+claude_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"
+codex_dir="${CODEX_HOME:-$HOME/.codex}/skills"
+agy_dir="${GEMINI_CONFIG_DIR:-$HOME/.gemini/config}/skills"
+
+link_dir() {
+  local src_dir="$1" dest="$2"
+  mkdir -p "$(dirname "$dest")"
+  if [ -e "$dest" ] && [ ! -L "$dest" ]; then
+    mv "$dest" "${dest}.bak"
+    [ "$quiet" -eq 0 ] && echo "sync-skills: moved existing $dest to ${dest}.bak"
+  fi
+  ln -sfn "$src_dir" "$dest"
+}
+
+for skill in "$skills_src"/*; do
+  [ -d "$skill" ] && [ -f "$skill/SKILL.md" ] || continue
+  name="$(basename "$skill")"
+  link_dir "$skill" "$claude_dir/$name"
+  link_dir "$skill" "$codex_dir/$name"
+  link_dir "$skill" "$agy_dir/$name"
+  [ "$quiet" -eq 0 ] && echo "sync-skills: linked $name -> claude, codex, agy"
+done

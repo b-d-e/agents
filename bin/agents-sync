@@ -21,5 +21,6 @@ git -C "$repo" pull --ff-only -q 2>/dev/null
 dotfiles="$(git -C "$repo/.." rev-parse --show-toplevel 2>/dev/null)"   # the superproject, if any
 [ -n "$dotfiles" ] && git -C "$dotfiles" pull --ff-only -q 2>/dev/null
 command -v python3 >/dev/null 2>&1 && python3 "$repo/bin/sync-claude-settings" -q 2>/dev/null
+"$repo/bin/sync-skills" -q 2>/dev/null
 "$repo/bin/agent-note" --sync >/dev/null 2>&1
 exit 0
